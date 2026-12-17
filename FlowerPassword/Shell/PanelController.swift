@@ -8,17 +8,20 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let settings: Settings
     private let session: Session
     private let delivery: PasswordDelivery
-    private let autoTyper: AutoTypeService
+    private let capturePreviousApp: @MainActor () -> Void
 
     /// Set every time the panel hides, used internally to distinguish
     /// "just hid due to focus loss from this very click" from a fresh toggle.
     private var lastHiddenAt = Date.distantPast
 
-    init(settings: Settings, session: Session, delivery: PasswordDelivery, autoTyper: AutoTypeService) {
+    init(
+        settings: Settings, session: Session, delivery: PasswordDelivery,
+        capturePreviousApp: @escaping @MainActor () -> Void
+    ) {
         self.settings = settings
         self.session = session
         self.delivery = delivery
-        self.autoTyper = autoTyper
+        self.capturePreviousApp = capturePreviousApp
         self.panel = FloatingPanel()
         super.init()
 
@@ -92,7 +95,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func show(topLeft: NSPoint, on screen: NSScreen?) {
-        autoTyper.capturePreviousApp()
+        capturePreviousApp()
         let browserURL = BrowserURLReader.activeTabURL(of: NSWorkspace.shared.frontmostApplication)
         let size = CGSize(width: PanelMetrics.width, height: PanelMetrics.height)
         let point = screen.map { PanelPlacement.clampedTopLeft(topLeft, size: size, in: $0.visibleFrame) } ?? topLeft

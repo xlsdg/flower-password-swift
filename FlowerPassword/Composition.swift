@@ -23,7 +23,8 @@ final class Composition {
             Dialogs.shortcutRegistrationFailed(shortcut: $0.displayName)
         }
         panels = PanelController(
-            settings: settings, session: session, delivery: delivery, autoTyper: autoTyper)
+            settings: settings, session: session, delivery: delivery,
+            capturePreviousApp: autoTyper.capturePreviousApp)
         statusItem = StatusItemController(
             settings: settings, panels: panels, shortcuts: shortcuts, updater: updater,
             delivery: delivery)
