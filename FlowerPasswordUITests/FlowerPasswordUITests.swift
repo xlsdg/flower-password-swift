@@ -145,6 +145,19 @@ final class FlowerPasswordUITests: XCTestCase {
         XCTAssertNotEqual(keyField.value as? String, "github")
     }
 
+    func testEachOpeningReadsTheCurrentClipboardCandidate() {
+        launch()
+        setPasteboard("https://www.github.com/xlsdg/flower-password-swift")
+        openPanel()
+        XCTAssertEqual(keyField.value as? String, "github")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(passwordField.waitForNonExistence(timeout: 3))
+
+        setPasteboard("https://www.google.com/search?q=flower")
+        openPanel()
+        XCTAssertEqual(keyField.value as? String, "google")
+    }
+
     // MARK: - Menu settings
 
     /// The language applies on the next launch, which here drops the
