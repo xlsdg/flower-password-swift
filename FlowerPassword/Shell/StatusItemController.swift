@@ -2,6 +2,12 @@ import AppKit
 
 import FlowerPasswordDomain
 
+@MainActor
+protocol LoginItem: AnyObject {
+    var isEnabled: Bool { get }
+    func set(_ enabled: Bool) throws
+}
+
 /// The menu bar item: left-click toggles the panel below it, right-click
 /// hides the panel and pops the context menu. The menu is built fresh on
 /// every open, so checkmarks always reflect live state.
@@ -10,17 +16,20 @@ final class StatusItemController: NSObject {
     private let settings: Settings
     private let panels: PanelController
     private let shortcuts: ShortcutChanger
-    private let updater: Updater
+    private let checkForUpdates: @MainActor () -> Void
+    private let loginItem: LoginItem
     private let delivery: PasswordDelivery
 
     init(
         settings: Settings, panels: PanelController, shortcuts: ShortcutChanger,
-        updater: Updater, delivery: PasswordDelivery
+        checkForUpdates: @escaping @MainActor () -> Void, loginItem: LoginItem,
+        delivery: PasswordDelivery
     ) {
         self.settings = settings
         self.panels = panels
         self.shortcuts = shortcuts
-        self.updater = updater
+        self.checkForUpdates = checkForUpdates
+        self.loginItem = loginItem
         self.delivery = delivery
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
@@ -94,7 +103,7 @@ final class StatusItemController: NSObject {
         menu.addItem(.separator())
 
         menu.addItem(
-            ActionMenuItem(title: String(localized: .launchAtLogin), checked: AutoLaunch.isEnabled) { [weak self] in
+            ActionMenuItem(title: String(localized: .launchAtLogin), checked: loginItem.isEnabled) { [weak self] in
                 self?.toggleAutoLaunch()
             })
         menu.addItem(
@@ -102,8 +111,8 @@ final class StatusItemController: NSObject {
                 self?.delivery.toggleAutoType()
             })
         menu.addItem(
-            ActionMenuItem(title: String(localized: .checkForUpdates)) { [weak self] in
-                self?.updater.checkForUpdates()
+            ActionMenuItem(title: String(localized: .checkForUpdates)) { [checkForUpdates] in
+                checkForUpdates()
             })
         menu.addItem(.separator())
 
@@ -131,7 +140,7 @@ final class StatusItemController: NSObject {
 
     private func toggleAutoLaunch() {
         do {
-            try AutoLaunch.set(!AutoLaunch.isEnabled)
+            try loginItem.set(!loginItem.isEnabled)
         } catch {
             Dialogs.autoLaunchFailed(detail: error.localizedDescription)
         }

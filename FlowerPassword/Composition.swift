@@ -9,6 +9,7 @@ final class Composition {
     private let panels: PanelController
     private let statusItem: StatusItemController
     private let hotkeys = HotkeyManager()
+    private let autoLaunch = AutoLaunch()
     private let updater = Updater()
     let shortcuts: ShortcutChanger
 
@@ -32,7 +33,8 @@ final class Composition {
                 { NSPasteboard.general.string(forType: .string) }
             ])
         statusItem = StatusItemController(
-            settings: settings, panels: panels, shortcuts: shortcuts, updater: updater,
+            settings: settings, panels: panels, shortcuts: shortcuts,
+            checkForUpdates: updater.checkForUpdates, loginItem: autoLaunch,
             delivery: delivery)
         hotkeys.handler = { [panels] in panels.showAtCursor() }
     }
