@@ -24,7 +24,13 @@ final class Composition {
         }
         panels = PanelController(
             settings: settings, session: session, delivery: delivery,
-            capturePreviousApp: autoTyper.capturePreviousApp)
+            capturePreviousApp: autoTyper.capturePreviousApp,
+            preActivationReaders: [
+                { BrowserURLReader.activeTabURL(of: NSWorkspace.shared.frontmostApplication) }
+            ],
+            postDisplayReaders: [
+                { NSPasteboard.general.string(forType: .string) }
+            ])
         statusItem = StatusItemController(
             settings: settings, panels: panels, shortcuts: shortcuts, updater: updater,
             delivery: delivery)
