@@ -18,6 +18,53 @@ jobs:
           xcrun swift-format lint --strict --recursive \
             FlowerPassword FlowerPasswordUITests FlowerPasswordCore/Sources FlowerPasswordCore/Tests
 
+      - name: Architecture boundaries
+        run: |
+          set -euo pipefail
+          status=0
+          check() {
+            local scope="$1" pattern="$2"
+            local files
+            if [ -f "$scope" ]; then
+              files="$scope"
+            elif [ -d "$scope" ]; then
+              if ! files=$(find "$scope" -type f -name '*.swift' | sort); then
+                echo "architecture: cannot scan $scope" >&2
+                status=1
+                return
+              fi
+              if [ -z "$files" ]; then
+                echo "architecture: no Swift files under $scope" >&2
+                status=1
+                return
+              fi
+            else
+              echo "architecture: missing input path $scope" >&2
+              status=1
+              return
+            fi
+            local hits rc=0
+            hits=$(grep -nE -- "$pattern" $files 2>&1) || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "$hits" >&2
+              echo "architecture: forbidden reference matching /$pattern/ in $scope" >&2
+              status=1
+            elif [ "$rc" -gt 1 ]; then
+              echo "$hits" >&2
+              echo "architecture: grep failed (exit $rc) scanning $scope" >&2
+              status=1
+            fi
+          }
+          ids='(^|[^[:alnum:]_])(%s)([^[:alnum:]_]|$)'
+          imports='^[[:space:]]*(@[[:alnum:]_]+[[:space:]]+)*import[[:space:]]+(%s)([^[:alnum:]_]|$)'
+          check FlowerPasswordCore/Sources/FlowerPasswordCore "$(printf "$imports" 'FlowerPasswordDomain|AppKit|Sparkle')"
+          check FlowerPasswordCore/Sources/FlowerPasswordDomain "$(printf "$imports" 'AppKit|Sparkle')"
+          check FlowerPassword/Shell/BrowserURLReader.swift "$(printf "$ids" 'AutoTypeService')"
+          check FlowerPassword/Shell/AutoTypeService.swift "$(printf "$ids" 'BrowserURLReader')"
+          check FlowerPassword/Shell/PanelController.swift "$(printf "$ids" 'AutoTypeService|BrowserURLReader|NSPasteboard|frontmostApplication')"
+          check FlowerPassword/Shell/StatusItemController.swift "$(printf "$ids" 'Updater|AutoLaunch')"
+          exit "$status"
+
       - name: Core tests
         run: swift test --package-path FlowerPasswordCore
 
