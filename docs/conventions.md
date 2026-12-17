@@ -12,6 +12,43 @@ Pick the layer before writing code:
 - **Views → `UI/`.** Thin observers of `Settings` and `Session`; frames come from `PanelLayout`; no business logic.
 - **Wiring → `Composition.swift`.** The only place that constructs the object graph.
 
+## Dependency contract
+
+`AppDelegate` owns launch configuration, defaults selection, and termination. `Composition` chooses implementations, connects them, and retains long-lived objects. No component looks up the composition root, and `Composition` does not choose a password delivery fallback, interpret URLs, or decide how a menu action fails.
+
+| Owner | May use | Must not use |
+| --- | --- | --- |
+| Core | deterministic algorithms, text utilities, bundled suffix data | Domain, AppKit, app services |
+| Domain | Core, Foundation, Observation, state, geometry, decisions, narrow system ports | AppKit, Sparkle, concrete app adapters |
+| UI | AppKit, presentation helpers, observed `Settings` and `Session` | service creation, delivery policy |
+| Shell controllers | AppKit lifecycle, UI, stable use cases, injected capabilities | choosing replaceable service implementations |
+| Shell adapters | the system APIs of their own feature and the contracts they implement | unrelated feature adapters, cross-feature policy |
+
+Pick the narrowest connection that represents the work:
+
+- Call pure functions and stable value types directly: `FlowerPassword`, `PublicSuffix`, `TextUtilities`, `PanelLayout`, `PanelPlacement` stay concrete.
+- Inject `Settings` and `Session` directly, one owner per piece of state. Pass defaults explicitly inside the app and tests; the public `Settings` initializer keeps its `.standard` default for compatibility.
+- Inject one main-actor closure for one independent action. Use a small consumer-owned protocol for related operations that share state. Shell-only contracts stay internal next to the consumer; only Domain capabilities belong in `Ports.swift`.
+- Retain `ClipboardStore`, `Clipboard`, `AutoTyper`, `DeliveryNotifier`, and `HotkeyRegistering`. Reuse the existing fakes; do not widen `AutoTyper` to carry panel lifecycle events.
+- Keep all AppKit access on the main actor. Name the owner of every escaping closure or task, avoid capturing `Composition` from objects it owns, and keep callbacks to their owners weak.
+
+### Review criteria
+
+- The change replaces or adds one capability through its consumer and its wiring, without edits to unrelated features. Replacing a service touches its implementation, `Composition`, and its tests. Adding a prefill source that fits the timing and candidate contract touches wiring only.
+- No runtime plugin, registry, dependency injection framework, service locator, event bus, new package, protocol per class, or temporary adapter for a later phase.
+- State has one owner; settings defaults are passed explicitly; no component constructs an app-level service outside `Composition`.
+- A constructor lists what it truly needs. Declarations stay internal unless another target uses them.
+- Deleting a feature removes its own UI, settings, wiring, packaging, and tests and needs no repairs elsewhere.
+
+A CI check in `.github/workflows/test.yml` guards the import and reference boundaries above. It matches identifiers and import declarations; ownership, timing, and capture decisions stay a manual review.
+
+## Adding, replacing, or deleting a feature
+
+- **Add a prefill source.** Append a main-actor reader returning an optional candidate string to the pre-activation or post-display collection in `Composition`. The reader reads system state when called. Do not edit the panel, `Session`, or the label derivation.
+- **Replace a service.** Implement the consumer's contract (a `Ports.swift` protocol for Domain, or an internal contract beside a shell consumer) and change the wiring in `Composition` plus its tests. Replacing auto-type means one substitute supplies both the panel's capture action and `PasswordDelivery`'s `AutoTyper`; replacing the clipboard store or notifier stays behind the existing fakes and needs no AppKit tests.
+- **Delete a feature.** Remove its UI, settings keys and defaults handling, wiring, packaging, and tests. Nothing outside that feature should need repair; if it does, the boundary was crossed.
+- **Keep the guard honest.** Update the patterns in `.github/workflows/test.yml` when a scoped file or contract changes. Do not weaken it to make a reference compile.
+
 ## Style
 
 - `.swift-format`: 4-space indent, 120 columns, import order untouched (Apple and project imports are grouped by hand). Plain `lint` exits 0 even with findings; `--strict` is what makes it a check.

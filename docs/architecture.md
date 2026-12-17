@@ -4,7 +4,16 @@ Three layers; each depends only on those above it.
 
 - **`FlowerPasswordCore/`**: Swift package (Swift 6 tools), pure logic. `FlowerPassword.swift` (the derivation; frozen, see AGENTS.md), `PublicSuffix.swift` (registrable domain from the bundled `public_suffix_list.dat`), `TextUtilities.swift`.
 - **`FlowerPasswordDomain`**: second target of the same package, no AppKit. `Settings` (preferences, write-through to the injected `UserDefaults`), `Session` (memory password + distinction code, in memory only, plus URL prefill), `PanelLayout`/`PanelPlacement` (pure geometry), and the boundary orchestration (`PasswordDelivery`, `ClipboardGuard`, `ShortcutChanger`). These see the system only through the `Ports.swift` protocols, so `swift test` covers them with fakes.
-- **`FlowerPassword/`**: app target (Xcode project), main-actor default isolation. `Composition.swift` builds the object graph once; `AppDelegate.swift` only holds it. `UI/`: the AppKit panel form; applies `PanelLayout` frames, observes `Settings`/`Session` via `withObservationTracking`. `Shell/`: system adapters implementing the Domain ports (`SystemPasteboard`, `AutoTypeService`, `HotkeyManager`, `SystemDeliveryNotifier`), plus status item, floating panel, browser URL reader, launch-at-login, dialogs, `Updater` (Sparkle).
+- **`FlowerPassword/`**: app target (Xcode project), main-actor default isolation. `Composition.swift` builds the object graph once; `AppDelegate.swift` only holds it. `UI/`: the AppKit panel form; applies `PanelLayout` frames, observes `Settings`/`Session` via `withObservationTracking`. `Shell/`: system adapters implementing the Domain ports (`SystemPasteboard`, `AutoTypeService`, `HotkeyManager`, `SystemDeliveryNotifier`), plus status item, floating panel, browser URL reader, `AutoLaunch` (the launch-at-login `LoginItem` adapter), dialogs, `Updater` (Sparkle).
+
+## Object graph
+
+`AppDelegate` builds one `Composition` and keeps it for the process. `Composition` retains the long-lived objects and connects them; no other type constructs an app-level service.
+
+- `Composition` owns the `HotkeyManager`, the `AutoLaunch` adapter, the single `Updater`, the `ClipboardGuard`, and the `PanelController`/`StatusItemController` pair, and builds the `Session`, one `AutoTypeService`, the `PasswordDelivery`, and the `ShortcutChanger`. The one `AutoTypeService` supplies the panel's capture action and the `PasswordDelivery`'s `AutoTyper`; the one `Updater` supplies the menu's check-for-updates action.
+- Capture ownership: the panel calls the injected capture action before it opens; that action is `AutoTypeService.capturePreviousApp()`, which stores the previously frontmost app (ignoring the app itself). The same `AutoTypeService` instance performs delivery through `AutoTyper`: a new `type(_:fallback:)` cancels an older pending task, the task rechecks focus and Accessibility trust before posting, and it calls the fallback that copies to the clipboard when typing cannot be delivered. The panel does not read trust or type text itself.
+- `PanelController` receives `Settings`, `Session`, `PasswordDelivery`, one main-actor capture action, and two ordered collections of main-actor prefill readers (`PrefillReader = @MainActor () -> String?`). It calls the capture action, then the pre-activation readers, shows the panel, then calls the post-display readers, and passes both result groups to `Session.prefillKey(from:)`. `Composition` wires the browser reader into the pre-activation group and the clipboard reader into the post-display group; each closure reads the frontmost app or pasteboard only when invoked. The panel does not read the pasteboard or look up the frontmost app for prefill.
+- `StatusItemController` receives a main-actor check-for-updates action and a `LoginItem` (an internal contract in `StatusItemController.swift`: live `isEnabled`, throwing `set(_:)`). It reads `isEnabled` when building the menu and again when toggling; a failed `set` is reported through `Dialogs.autoLaunchFailed` with the system error detail. `AutoLaunch` implements the contract over `SMAppService.mainApp`. Opening the menu invokes neither action; only the explicit command does.
 
 ## Cross-file flows
 
@@ -16,7 +25,7 @@ Three layers; each depends only on those above it.
 
 ### Updates (Sparkle)
 
-- `Shell/Updater.swift` wraps `SPUStandardUpdaterController`. `Info.plist` sets `SUFeedURL` (`releases/latest/download/appcast.xml`) and `SUPublicEDKey`, and disables scheduled checks and profiling: the feed is fetched only on "Check for Updates".
+- `Shell/Updater.swift` wraps `SPUStandardUpdaterController`. `Info.plist` sets `SUFeedURL` (`releases/latest/download/appcast.xml`) and `SUPublicEDKey`, and disables scheduled checks and profiling: the feed is fetched only on "Check for Updates", which the menu invokes through the injected `checkForUpdates` action.
 - Sparkle compares `CFBundleVersion`, so it tracks `MARKETING_VERSION`; a separate, never-bumped build number would make every release look older.
 - `release.yml` runs `generate_appcast` with the `ED25519_PRIVATE_KEY` secret and fails if the appcast lacks `sparkle:edSignature` (the tool itself only warns when the key mismatches `SUPublicEDKey`).
 
@@ -38,10 +47,12 @@ Three layers; each depends only on those above it.
 - Launched with `--ui-testing`, the app uses the private `org.xlsdg.flowerpassword.uitests` defaults suite (wiped at launch unless `--keep-defaults`), skips the global hotkey, and draws the panel tint opaque so the contrast audit measures the palette, not the desktop.
 - Debug builds use bundle id `org.xlsdg.flowerpassword.debug`, so a test run never touches an installed release copy.
 - Elements are found by accessibility identifier (`statusItem`, `password`, `key`, …).
-- Manual only (they need permissions, change system state, or hit the network): global shortcut, auto-type, launch at login, updates.
+- Manual only (they need permissions, change system state, or hit the network): global shortcut, auto-type, launch at login, updates. Specifically: opening the panel from the shortcut and from the status item returns focus to the expected field; Safari/Chromium first-use Automation does not dismiss the panel; Gecko prefill with Accessibility granted, and no Gecko prefill prompt with Accessibility denied; revoking Accessibility stops automatic typing, updates the menu checkmark, and falls back to the clipboard; a manual update check fetches the feed; login-item registration changes state and can be toggled back.
+- `.github/workflows/test.yml` runs a grep check that rejects forbidden imports and cross-feature identifiers across the targets and shell adapters. It is a text boundary only; ownership, timing, and capture decisions stay a manual review.
 
 ### Browser tab / clipboard → distinction code
 
 - On panel show, the first URL from the frontmost browser's active tab, then the clipboard, is reduced to its registrable domain (`PublicSuffix`, warmed lazily off the main thread at launch) and prefilled as the distinction code.
-- `Shell/BrowserURLReader.swift` asks Safari and Chromium browsers over Apple Events (needs the `com.apple.security.automation.apple-events` entitlement, which `scripts/release.sh` must pass again when re-signing); for Gecko browsers it reads the `AXWebArea` URL, only if Accessibility is already granted.
+- `Shell/BrowserURLReader.swift` asks Safari and Chromium browsers over Apple Events (needs the `com.apple.security.automation.apple-events` entitlement, which `scripts/release.sh` must pass again when re-signing); for Gecko browsers it reads the `AXWebArea` URL, only if Accessibility is already granted, checked with the nonprompting `AXIsProcessTrusted()`. Automation permission and Accessibility trust are separate; prefill never prompts for Accessibility.
 - It runs before the panel activates; otherwise a first-use Automation prompt would dismiss the panel.
+- The panel's prefill order is: capture the previous app, read the pre-activation sources (browser) once in order, position/activate/order front, read the post-display sources (clipboard) once in order even when an earlier candidate exists, let `Session` parse and select the first usable candidate, then request focus. Both groups stay local to one opening; empty groups are valid.
