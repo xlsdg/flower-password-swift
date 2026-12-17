@@ -24,7 +24,7 @@ final class AutoTypeService: AutoTyper {
             .flatMap { $0 == NSRunningApplication.current ? nil : $0 }
     }
 
-    static func isTrusted(prompt: Bool) -> Bool {
+    private static func isTrusted(prompt: Bool) -> Bool {
         // The literal value of kAXTrustedCheckOptionPrompt, a mutable C global Swift 6 rejects.
         let options = ["AXTrustedCheckOptionPrompt": prompt] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)

@@ -79,7 +79,7 @@ enum BrowserURLReader {
     /// content tree only once AXEnhancedUserInterface is set, and asynchronously,
     /// so the first read after a browser launch polls briefly.
     private static func webAreaURL(pid: pid_t) -> String? {
-        guard AutoTypeService.isTrusted(prompt: false) else { return nil }
+        guard AXIsProcessTrusted() else { return nil }
         // Only the system-wide element's timeout covers every element reached below.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         let app = AXUIElementCreateApplication(pid)
