@@ -248,12 +248,13 @@ final class PanelFormView: NSView, NSTextFieldDelegate {
         // would reset the caret of a field being typed into.
         prefixContainer.layer?.zPosition = focusedField == .prefix ? 1 : 0
 
+        let code = session.generatedCode(using: settings)
         generateButton.attributedTitle = Self.buttonTitle(
-            generateButtonLabel(), color: palette.buttonText)
+            generateButtonLabel(for: code), color: palette.buttonText)
         generateButton.layer?.backgroundColor =
             (isHoveringGenerate ? palette.buttonPrimaryHover : palette.buttonPrimary).cgColor
         // Clicking does nothing until both inputs are filled; say so without dimming the brand button.
-        generateButton.setAccessibilityEnabled(!session.generatedCode(using: settings).isEmpty)
+        generateButton.setAccessibilityEnabled(!code.isEmpty)
         let length = lengthLabel(settings.passwordLength)
         lengthButton.attributedTitle = Self.buttonTitle(length, color: palette.buttonText)
         lengthButton.setAccessibilityValue(length)
@@ -302,8 +303,7 @@ final class PanelFormView: NSView, NSTextFieldDelegate {
 
     /// Shows the localized call-to-action until both inputs are filled,
     /// then the masked code — revealed in full while hovered.
-    private func generateButtonLabel() -> String {
-        let code = session.generatedCode(using: settings)
+    private func generateButtonLabel(for code: String) -> String {
         if code.isEmpty {
             return String(localized: .generatePassword)
         }
