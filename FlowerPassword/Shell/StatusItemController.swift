@@ -17,18 +17,20 @@ final class StatusItemController: NSObject {
     private let panels: PanelController
     private let shortcuts: ShortcutChanger
     private let checkForUpdates: @MainActor () -> Void
+    private let relaunch: @MainActor () -> Void
     private let loginItem: LoginItem
     private let delivery: PasswordDelivery
 
     init(
         settings: Settings, panels: PanelController, shortcuts: ShortcutChanger,
-        checkForUpdates: @escaping @MainActor () -> Void, loginItem: LoginItem,
-        delivery: PasswordDelivery
+        checkForUpdates: @escaping @MainActor () -> Void, relaunch: @escaping @MainActor () -> Void,
+        loginItem: LoginItem, delivery: PasswordDelivery
     ) {
         self.settings = settings
         self.panels = panels
         self.shortcuts = shortcuts
         self.checkForUpdates = checkForUpdates
+        self.relaunch = relaunch
         self.loginItem = loginItem
         self.delivery = delivery
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -159,24 +161,6 @@ final class StatusItemController: NSObject {
         if Dialogs.confirmRelaunchForLanguage() {
             relaunch()
         }
-    }
-
-    /// A detached shell waits for this process to exit before reopening the
-    /// app, so the new instance can register the global hotkey this one holds.
-    private func relaunch() {
-        let helper = Process()
-        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
-        helper.arguments = [
-            "-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$2\"",
-            "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
-        ]
-        do {
-            try helper.run()
-        } catch {
-            NSLog("Could not relaunch: %@", error.localizedDescription)
-            return
-        }
-        NSApp.terminate(nil)
     }
 }
 

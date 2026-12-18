@@ -34,8 +34,8 @@ final class Composition {
             ])
         statusItem = StatusItemController(
             settings: settings, panels: panels, shortcuts: shortcuts,
-            checkForUpdates: updater.checkForUpdates, loginItem: autoLaunch,
-            delivery: delivery)
+            checkForUpdates: updater.checkForUpdates, relaunch: AppRelauncher.relaunch,
+            loginItem: autoLaunch, delivery: delivery)
         hotkeys.handler = { [panels] in panels.showAtCursor() }
     }
 

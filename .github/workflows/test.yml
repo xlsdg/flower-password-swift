@@ -62,7 +62,7 @@ jobs:
           check FlowerPassword/Shell/BrowserURLReader.swift "$(printf "$ids" 'AutoTypeService')"
           check FlowerPassword/Shell/AutoTypeService.swift "$(printf "$ids" 'BrowserURLReader')"
           check FlowerPassword/Shell/PanelController.swift "$(printf "$ids" 'AutoTypeService|BrowserURLReader|NSPasteboard|frontmostApplication')"
-          check FlowerPassword/Shell/StatusItemController.swift "$(printf "$ids" 'Updater|AutoLaunch')"
+          check FlowerPassword/Shell/StatusItemController.swift "$(printf "$ids" 'Updater|AutoLaunch|AppRelauncher|Process')"
           exit "$status"
 
       - name: Core tests
