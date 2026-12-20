@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import CoreGraphics
 
 import FlowerPasswordDomain
 
@@ -50,6 +51,13 @@ final class AutoTypeService: AutoTyper {
         return CFEqual(captured, current)
     }
 
+    /// The process holding secure input, or nil when none is reported.
+    private static func secureInputOwnerPID() -> Int32? {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        guard let pid = session?["kCGSSessionSecureInputPID"] as? Int else { return nil }
+        return Int32(pid)
+    }
+
     private static func isTrusted(prompt: Bool) -> Bool {
         // The literal value of kAXTrustedCheckOptionPrompt, a mutable C global Swift 6 rejects.
         let options = ["AXTrustedCheckOptionPrompt": prompt] as CFDictionary
@@ -80,6 +88,8 @@ final class AutoTypeService: AutoTyper {
                 targetIsFrontmost: NSWorkspace.shared.frontmostApplication == app,
                 focusMatchesTarget: Self.focusMatches(captured, of: app),
                 secureInputEnabled: IsSecureEventInputEnabled(),
+                secureInputOwnerPID: Self.secureInputOwnerPID(),
+                targetPID: app.processIdentifier,
                 trusted: Self.isTrusted(prompt: false))
             let typed = canType && Self.postKeystrokes(for: text)
             if typed { delivered() } else { fallback() }

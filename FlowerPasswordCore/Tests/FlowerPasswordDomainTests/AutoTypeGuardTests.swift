@@ -4,13 +4,16 @@ import Testing
 
 @Suite("AutoTypeGuard")
 struct AutoTypeGuardTests {
+    private let targetPID: Int32 = 100
+
     private func canType(
         active: Bool = true, frontmost: Bool = true, focusMatches: Bool = true,
-        secureInput: Bool = false, trusted: Bool = true
+        secureInput: Bool = false, secureInputOwner: Int32? = nil, trusted: Bool = true
     ) -> Bool {
         AutoTypeGuard.canType(
             targetIsActive: active, targetIsFrontmost: frontmost,
-            focusMatchesTarget: focusMatches, secureInputEnabled: secureInput, trusted: trusted)
+            focusMatchesTarget: focusMatches, secureInputEnabled: secureInput,
+            secureInputOwnerPID: secureInputOwner, targetPID: targetPID, trusted: trusted)
     }
 
     @Test("types only when every check holds")
@@ -27,7 +30,17 @@ struct AutoTypeGuardTests {
     func eachCheckBlocks() {
         #expect(canType(active: false) == false)
         #expect(canType(frontmost: false) == false)
-        #expect(canType(secureInput: true) == false)
         #expect(canType(trusted: false) == false)
+    }
+
+    @Test("secure input held by the target allows typing into its own field")
+    func secureInputByTarget() {
+        #expect(canType(secureInput: true, secureInputOwner: targetPID))
+    }
+
+    @Test("secure input held by another process or an unknown owner blocks typing")
+    func secureInputByOther() {
+        #expect(canType(secureInput: true, secureInputOwner: targetPID + 1) == false)
+        #expect(canType(secureInput: true, secureInputOwner: nil) == false)
     }
 }
