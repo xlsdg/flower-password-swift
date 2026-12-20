@@ -16,6 +16,8 @@ final class FlowerPasswordUITests: XCTestCase {
     }
 
     private var app: XCUIApplication!
+    private var savedPasteboardItems: [[NSPasteboard.PasteboardType: Data]]?
+    private var testWrittenTexts: Set<String> = []
 
     private var statusItem: XCUIElement { app.statusItems["statusItem"] }
     private var passwordField: XCUIElement { app.secureTextFields["password"] }
@@ -300,15 +302,16 @@ final class FlowerPasswordUITests: XCTestCase {
 
     private func launch() {
         continueAfterFailure = false
-        // ponytail: restores plain text only; richer clipboard contents are lost on local runs.
-        let savedClipboard = NSPasteboard.general.string(forType: .string)
+        savedPasteboardItems = NSPasteboard.general.pasteboardItems?.map { item in
+            Dictionary(
+                uniqueKeysWithValues: item.types.compactMap { type in
+                    item.data(forType: type).map { (type, $0) }
+                })
+        }
         NSPasteboard.general.clearContents()
-        addTeardownBlock { @MainActor [app = XCUIApplication()] in
+        addTeardownBlock { @MainActor [weak self, app = XCUIApplication()] in
             app.terminate()
-            NSPasteboard.general.clearContents()
-            if let savedClipboard {
-                NSPasteboard.general.setString(savedClipboard, forType: .string)
-            }
+            self?.restorePasteboardUnlessUserWrote()
         }
 
         app = XCUIApplication()
@@ -342,8 +345,41 @@ final class FlowerPasswordUITests: XCTestCase {
     }
 
     private func setPasteboard(_ text: String) {
+        testWrittenTexts.insert(text)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// Restores the pre-test pasteboard only when the current contents are
+    /// what this test left behind; anything else means the user copied
+    /// something meanwhile and that copy wins.
+    private func restorePasteboardUnlessUserWrote() {
+        let pasteboard = NSPasteboard.general
+        let current = pasteboard.pasteboardItems ?? []
+        let testTexts = testWrittenTexts.union([
+            Expected.testGithub16, Expected.testGithub8, Expected.testPreGithubSuf16,
+        ])
+        let plainTypes: Set<NSPasteboard.PasteboardType> = [.string]
+        let concealedTypes: Set<NSPasteboard.PasteboardType> = [
+            .string, NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"),
+        ]
+        let isTestContent =
+            current.isEmpty
+            || (current.count == 1
+                && (Set(current[0].types) == plainTypes || Set(current[0].types) == concealedTypes)
+                && (current[0].string(forType: .string).map(testTexts.contains) ?? true))
+        guard isTestContent else { return }
+        pasteboard.clearContents()
+        let items = (savedPasteboardItems ?? []).map { saved -> NSPasteboardItem in
+            let item = NSPasteboardItem()
+            for (type, data) in saved {
+                item.setData(data, forType: type)
+            }
+            return item
+        }
+        if !items.isEmpty {
+            pasteboard.writeObjects(items)
+        }
     }
 
     /// Mean brightness (0...1) of an element's pixels, for telling the
