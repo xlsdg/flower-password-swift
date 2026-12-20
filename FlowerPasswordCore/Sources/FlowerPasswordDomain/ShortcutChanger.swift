@@ -8,6 +8,9 @@ public final class ShortcutChanger {
     private let registry: HotkeyRegistering
     private let reportFailure: @MainActor (ShortcutOption) -> Void
 
+    /// The shortcut the system actually accepted, nil when registration failed.
+    public private(set) var registeredShortcut: ShortcutOption?
+
     public init(
         settings: Settings, registry: HotkeyRegistering,
         reportFailure: @escaping @MainActor (ShortcutOption) -> Void
@@ -19,15 +22,20 @@ public final class ShortcutChanger {
 
     /// Registers the persisted shortcut at launch.
     public func registerCurrent() {
-        if !registry.register(settings.shortcut) {
+        if registry.register(settings.shortcut) {
+            registeredShortcut = settings.shortcut
+        } else {
+            registeredShortcut = nil
             reportFailure(settings.shortcut)
         }
     }
 
     public func change(to option: ShortcutOption) {
-        guard option != settings.shortcut else { return }
+        // Only a shortcut that is actually registered makes re-selection a no-op.
+        guard registeredShortcut != option else { return }
         if registry.register(option) {
             settings.shortcut = option
+            registeredShortcut = option
             return
         }
         reportFailure(option)

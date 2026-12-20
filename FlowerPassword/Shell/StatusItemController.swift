@@ -98,7 +98,10 @@ final class StatusItemController: NSObject {
                 self?.changeLanguage(to: preference)
             })
         menu.addItem(
-            picker(String(localized: .globalShortcut), selected: settings.shortcut, name: \.displayName) {
+            picker(
+                String(localized: .globalShortcut), selected: shortcuts.registeredShortcut,
+                name: \.displayName
+            ) {
                 [weak self] option in
                 self?.shortcuts.change(to: option)
             })
@@ -127,7 +130,7 @@ final class StatusItemController: NSObject {
     }
 
     private func picker<T: CaseIterable & Equatable>(
-        _ title: String, selected: T, name: (T) -> String, pick: @escaping (T) -> Void
+        _ title: String, selected: T?, name: (T) -> String, pick: @escaping (T) -> Void
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         let submenu = NSMenu()

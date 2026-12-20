@@ -21,7 +21,7 @@ final class HotkeyManager: HotkeyRegistering {
             UnregisterEventHotKey(hotKeyRef)
             self.hotKeyRef = nil
         }
-        installEventHandlerIfNeeded()
+        guard installEventHandlerIfNeeded() else { return false }
 
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: Self.signature, id: 1)
@@ -38,14 +38,14 @@ final class HotkeyManager: HotkeyRegistering {
         return true
     }
 
-    private func installEventHandlerIfNeeded() {
-        guard eventHandlerRef == nil else { return }
+    private func installEventHandlerIfNeeded() -> Bool {
+        if eventHandlerRef != nil { return true }
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
         )
         // C callback: no captures allowed, so self travels through userData.
-        InstallEventHandler(
+        let status = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, _, userData -> OSStatus in
                 guard let userData else { return noErr }
@@ -60,5 +60,6 @@ final class HotkeyManager: HotkeyRegistering {
             Unmanaged.passUnretained(self).toOpaque(),
             &eventHandlerRef
         )
+        return status == noErr
     }
 }
