@@ -18,6 +18,15 @@ jobs:
           xcrun swift-format lint --strict --recursive \
             FlowerPassword FlowerPasswordUITests FlowerPasswordCore/Sources FlowerPasswordCore/Tests
 
+      - name: Localization completeness
+        run: |
+          set -euo pipefail
+          for catalog in FlowerPassword/Localizable.xcstrings FlowerPassword/InfoPlist.xcstrings; do
+            missing=$(jq -c '[.strings | to_entries[] | select(.value.localizations["zh-Hans"].stringUnit.state != "translated" or .value.localizations["zh-Hant"].stringUnit.state != "translated") | .key]' "$catalog")
+            echo "$catalog: $missing"
+            [ "$missing" = "[]" ]
+          done
+
       - name: Architecture boundaries
         run: |
           set -euo pipefail

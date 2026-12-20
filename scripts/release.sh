@@ -6,6 +6,17 @@ cd "$(dirname "$0")/.."
 
 APP="build/Build/Products/Release/FlowerPassword.app"
 
+xcrun swift-format lint --strict --recursive \
+  FlowerPassword FlowerPasswordUITests FlowerPasswordCore/Sources FlowerPasswordCore/Tests
+
+for catalog in FlowerPassword/Localizable.xcstrings FlowerPassword/InfoPlist.xcstrings; do
+  missing=$(python3 -c 'import json, sys
+d = json.load(open(sys.argv[1]))["strings"]
+print([k for k, v in d.items() if any(v["localizations"].get(l, {}).get("stringUnit", {}).get("state") != "translated" for l in ("zh-Hans", "zh-Hant"))])' "$catalog")
+  echo "$catalog: $missing"
+  [ "$missing" = "[]" ]
+done
+
 swift test --package-path FlowerPasswordCore
 # End-to-end UI tests; they need a logged-in GUI session and take over the
 # mouse and clipboard for a few minutes.
