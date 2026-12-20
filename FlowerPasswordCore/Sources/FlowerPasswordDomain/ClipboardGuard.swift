@@ -18,14 +18,21 @@ public final class ClipboardGuard: Clipboard {
         self.clearDelay = clearDelay
     }
 
-    public func copy(_ text: String) {
+    @discardableResult
+    public func copy(_ text: String) -> Bool {
         pendingClear?.cancel()
-        ownedChangeCount = pasteboard.replaceWithConcealedText(text)
+        pendingClear = nil
+        guard let newCount = pasteboard.replaceWithConcealedText(text) else {
+            ownedChangeCount = -1
+            return false
+        }
+        ownedChangeCount = newCount
         pendingClear = Task { [weak self, clearDelay] in
             try? await Task.sleep(for: clearDelay)
             guard !Task.isCancelled else { return }
             self?.clearIfStillOwned()
         }
+        return true
     }
 
     /// Runs the pending clear now. The scheduled task dies with the process,

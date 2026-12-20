@@ -11,10 +11,14 @@ final class SystemPasteboard: ClipboardStore {
 
     var changeCount: Int { pasteboard.changeCount }
 
-    func replaceWithConcealedText(_ text: String) -> Int {
+    func replaceWithConcealedText(_ text: String) -> Int? {
+        // One item published in one write, so text and hidden flag land together.
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string),
+            item.setString("", forType: Self.concealedType)
+        else { return nil }
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-        pasteboard.setString("", forType: Self.concealedType)
+        guard pasteboard.writeObjects([item]) else { return nil }
         return pasteboard.changeCount
     }
 

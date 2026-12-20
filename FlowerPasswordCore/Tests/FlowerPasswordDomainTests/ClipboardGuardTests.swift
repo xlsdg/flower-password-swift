@@ -40,6 +40,16 @@ struct ClipboardGuardTests {
         guardian.clearIfOwned()
     }
 
+    @Test("a refused write reports failure and schedules no clear")
+    func refusedWrite() {
+        let pasteboard = FakeClipboardStore()
+        pasteboard.writeSucceeds = false
+        let guardian = ClipboardGuard(pasteboard: pasteboard, clearDelay: .zero)
+        #expect(guardian.copy("secret") == false)
+        #expect(guardian.pendingClear == nil)
+        #expect(pasteboard.text == nil)
+    }
+
     @Test("clearIfOwned clears immediately, as on quit")
     func clearOnQuit() {
         let pasteboard = FakeClipboardStore()

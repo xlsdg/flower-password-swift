@@ -6,10 +6,13 @@ import Foundation
 final class FakeClipboardStore: ClipboardStore {
     private(set) var changeCount = 0
     private(set) var text: String?
+    /// When false the system refuses the concealed-text write.
+    var writeSucceeds = true
 
-    func replaceWithConcealedText(_ text: String) -> Int {
-        self.text = text
+    func replaceWithConcealedText(_ text: String) -> Int? {
         changeCount += 1
+        guard writeSucceeds else { return nil }
+        self.text = text
         return changeCount
     }
 
@@ -28,7 +31,13 @@ final class FakeClipboardStore: ClipboardStore {
 @MainActor
 final class FakeClipboard: Clipboard {
     private(set) var copied: [String] = []
-    func copy(_ text: String) { copied.append(text) }
+    /// When false the system refuses the write.
+    var succeeds = true
+    func copy(_ text: String) -> Bool {
+        guard succeeds else { return false }
+        copied.append(text)
+        return true
+    }
 }
 
 @MainActor
@@ -44,16 +53,28 @@ final class FakeTyper: AutoTyper {
         return trusted
     }
 
-    func type(_ text: String, fallback: @escaping @MainActor () -> Void) {
-        if delivers { typed.append(text) } else { fallback() }
+    func type(
+        _ text: String, fallback: @escaping @MainActor () -> Void,
+        delivered: @escaping @MainActor () -> Void
+    ) {
+        if delivers {
+            typed.append(text)
+            delivered()
+        } else {
+            fallback()
+        }
     }
 }
 
 @MainActor
 final class FakeNotifier: DeliveryNotifier {
     private(set) var copiedCount = 0
+    private(set) var copyFailedCount = 0
+    private(set) var autoTypedCount = 0
     private(set) var permissionRequests = 0
     func passwordCopied() { copiedCount += 1 }
+    func passwordCopyFailed() { copyFailedCount += 1 }
+    func passwordAutoTyped() { autoTypedCount += 1 }
     func autoTypeNeedsPermission() { permissionRequests += 1 }
 }
 

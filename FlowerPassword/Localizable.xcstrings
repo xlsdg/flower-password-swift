@@ -457,6 +457,30 @@
         }
       }
     },
+    "passwordAutoTyped" : {
+      "comment" : "VoiceOver announcement after the password is typed into the target field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password typed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码已自动键入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密碼已自動鍵入"
+          }
+        }
+      }
+    },
     "passwordCopied" : {
       "comment" : "VoiceOver announcement after the password lands on the clipboard.",
       "extractionState" : "manual",
@@ -477,6 +501,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "密碼已複製到剪貼簿"
+          }
+        }
+      }
+    },
+    "passwordCopyFailed" : {
+      "comment" : "VoiceOver announcement when the system refuses the clipboard write.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not copy the password to the clipboard"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将密码复制到剪贴板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法將密碼複製到剪貼簿"
           }
         }
       }

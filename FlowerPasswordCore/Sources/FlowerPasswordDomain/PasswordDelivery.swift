@@ -25,9 +25,10 @@ public final class PasswordDelivery {
             copy(password)
             return
         }
-        typer.type(password) { [weak self] in
-            self?.copy(password)
-        }
+        typer.type(
+            password,
+            fallback: { [weak self] in self?.copy(password) },
+            delivered: { [weak self] in self?.notifier.passwordAutoTyped() })
     }
 
     /// Flips from the *displayed* state, so a revoked trust re-prompts.
@@ -44,7 +45,10 @@ public final class PasswordDelivery {
     }
 
     private func copy(_ password: String) {
-        clipboard.copy(password)
-        notifier.passwordCopied()
+        if clipboard.copy(password) {
+            notifier.passwordCopied()
+        } else {
+            notifier.passwordCopyFailed()
+        }
     }
 }

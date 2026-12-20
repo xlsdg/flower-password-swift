@@ -28,6 +28,8 @@ struct PasswordDeliveryTests {
         makeDelivery().deliver("pw")
         #expect(typer.typed == ["pw"])
         #expect(clipboard.copied.isEmpty)
+        #expect(notifier.autoTypedCount == 1)
+        #expect(notifier.copiedCount == 0)
     }
 
     @Test("falls back to the clipboard once the system revokes trust")
@@ -47,6 +49,25 @@ struct PasswordDeliveryTests {
         makeDelivery().deliver("pw")
         #expect(clipboard.copied == ["pw"])
         #expect(notifier.copiedCount == 1)
+    }
+
+    @Test("a refused clipboard write reports failure instead of success")
+    func clipboardFailure() {
+        clipboard.succeeds = false
+        makeDelivery().deliver("pw")
+        #expect(notifier.copiedCount == 0)
+        #expect(notifier.copyFailedCount == 1)
+        #expect(notifier.autoTypedCount == 0)
+    }
+
+    @Test("a refused fallback write after undelivered typing reports failure")
+    func fallbackFailure() {
+        settings.autoType = true
+        typer.delivers = false
+        clipboard.succeeds = false
+        makeDelivery().deliver("pw")
+        #expect(notifier.copiedCount == 0)
+        #expect(notifier.copyFailedCount == 1)
     }
 
     @Test("toggling on without trust asks for permission and stays off")
