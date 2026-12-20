@@ -1,6 +1,8 @@
 import AppKit
 
-/// Brand color tables for the light and dark themes.
+import FlowerPasswordCore
+
+/// AppKit view of the contrast-checked color values in `PaletteColors`.
 struct Palette {
     let windowTint: NSColor
     let textPrimary: NSColor
@@ -14,35 +16,22 @@ struct Palette {
     let link: NSColor
 
     static func resolve(for appearance: NSAppearance) -> Palette {
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+        let colors =
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? PaletteColors.dark : PaletteColors.light
+        return Palette(
+            windowTint: NSColor(hex: colors.windowTint, opacity: colors.windowTintOpacity),
+            textPrimary: NSColor(hex: colors.textPrimary),
+            textSecondary: NSColor(hex: colors.textSecondary),
+            border: NSColor(hex: colors.border),
+            inputBackground: NSColor(hex: colors.inputBackground),
+            inputText: NSColor(hex: colors.inputText),
+            buttonPrimary: NSColor(hex: colors.buttonPrimary),
+            buttonPrimaryHover: NSColor(hex: colors.buttonPrimaryHover),
+            buttonText: NSColor(hex: colors.buttonText),
+            link: NSColor(hex: colors.link)
+        )
     }
-
-    static let light = Palette(
-        windowTint: NSColor(hex: 0xFFFFFF, opacity: 0.72),
-        textPrimary: NSColor(hex: 0x168BC3),
-        // 5.7:1 on the white tint, past WCAG AA's 4.5:1.
-        textSecondary: NSColor(hex: 0x666666),
-        border: NSColor(hex: 0xCCCCCC),
-        inputBackground: NSColor(hex: 0xFFFFFF),
-        inputText: NSColor(hex: 0x333333),
-        buttonPrimary: NSColor(hex: 0x168BC3),
-        buttonPrimaryHover: NSColor(hex: 0x057AB2),
-        buttonText: NSColor(hex: 0xFFFFFF),
-        link: NSColor(hex: 0x168BC3)
-    )
-
-    static let dark = Palette(
-        windowTint: NSColor(hex: 0x1E1E1E, opacity: 0.72),
-        textPrimary: NSColor(hex: 0x4DB8E8),
-        textSecondary: NSColor(hex: 0xAAAAAA),
-        border: NSColor(hex: 0x444444),
-        inputBackground: NSColor(hex: 0x2D2D2D),
-        inputText: NSColor(hex: 0xE0E0E0),
-        buttonPrimary: NSColor(hex: 0x4DB8E8),
-        buttonPrimaryHover: NSColor(hex: 0x3A9FD1),
-        buttonText: NSColor(hex: 0x1E1E1E),
-        link: NSColor(hex: 0x4DB8E8)
-    )
 }
 
 extension NSColor {

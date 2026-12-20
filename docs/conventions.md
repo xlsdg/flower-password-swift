@@ -80,7 +80,7 @@ Follow `FlowerPasswordCore/Sources/FlowerPasswordDomain/Settings.swift`:
 
 - Every control has a VoiceOver name: `setAccessibilityLabel` when the visible title is a symbol, a masked value, a bare URL, or a placeholder that disappears once the field has text.
 - Every new control gets an accessibility identifier; the UI tests find elements by it, so keep identifiers stable when renaming views.
-- Text meets WCAG AA (4.5:1; 3:1 for large text) against the opaque tint in both palettes. The UI-test audit checks it on Retina only (1x displays, like CI's, skip the pixel contrast check). The translucent panel falls back to an opaque tint under Reduce Transparency; new translucent surfaces do the same.
+- Text meets WCAG AA (4.5:1; 3:1 for large text) against the opaque tint in both palettes. The color values live in `FlowerPasswordCore`'s `PaletteColors` and `PaletteColorsTests` pins the ratios; the UI-test audit checks pixels on Retina only (1x displays, like CI's, skip it). Small interactive text uses the link or button background color, not the brand title color. The translucent panel falls back to an opaque tint under Reduce Transparency; new translucent surfaces do the same.
 - Actions that hide the panel announce their outcome via `NSAccessibility.post(… .announcementRequested …)`.
 
 ## Commits
