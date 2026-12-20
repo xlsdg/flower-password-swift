@@ -27,7 +27,7 @@ Three layers; each depends only on those above it.
 
 - `Shell/Updater.swift` wraps `SPUStandardUpdaterController`. `Info.plist` sets `SUFeedURL` (`releases/latest/download/appcast.xml`) and `SUPublicEDKey`, and disables scheduled checks and profiling: the feed is fetched only on "Check for Updates", which the menu invokes through the injected `checkForUpdates` action.
 - Sparkle compares `CFBundleVersion`, so it tracks `MARKETING_VERSION`; a separate, never-bumped build number would make every release look older.
-- `release.yml` runs `generate_appcast` with the `ED25519_PRIVATE_KEY` secret and fails if the appcast lacks `sparkle:edSignature` (the tool itself only warns when the key mismatches `SUPublicEDKey`).
+- `release.yml` writes the commits since the previous tag to `FlowerPassword-<version>.md`, runs `generate_appcast --embed-release-notes` with the `ED25519_PRIVATE_KEY` secret so the update dialog shows the changelog, and fails if the appcast lacks `sparkle:edSignature` (the tool itself only warns when the key mismatches `SUPublicEDKey`).
 
 ### Code signing
 
