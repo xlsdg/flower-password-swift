@@ -8,7 +8,8 @@ enum AppRelauncher {
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")
         helper.arguments = [
-            "-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$2\"",
+            "-c",
+            "n=0; while /bin/kill -0 \"$1\" 2>/dev/null; do n=$((n+1)); if [ $n -ge 50 ]; then exit 0; fi; /bin/sleep 0.2; done; /usr/bin/open \"$2\"",
             "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
         ]
         do {
