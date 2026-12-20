@@ -72,6 +72,10 @@ Follow `FlowerPasswordCore/Sources/FlowerPasswordDomain/Settings.swift`:
 - Domain tests never wait on the clock: use a zero delay, then `await` the task (`ClipboardGuard.pendingClear`) or cancel it.
 - User-visible app behavior (panel, menu, clipboard, settings) → `FlowerPasswordUITests/`. Logic stays in the package with unit tests.
 
+## Public suffix list
+
+`FlowerPasswordCore/Sources/FlowerPasswordCore/Resources/public_suffix_list.dat` is vendored from https://publicsuffix.org/list/public_suffix_list.dat. To refresh it, replace the file with the latest download and keep its header intact (`VERSION` and `COMMIT` identify the data), then run `swift test --package-path FlowerPasswordCore --filter PublicSuffixTests`.
+
 ## Accessibility
 
 - Every control has a VoiceOver name: `setAccessibilityLabel` when the visible title is a symbol, a masked value, a bare URL, or a placeholder that disappears once the field has text.
