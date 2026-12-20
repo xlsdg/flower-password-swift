@@ -34,41 +34,36 @@ enum BrowserURLReader {
         "io.gitlab.librewolf-community": .accessibility,
     ]
 
-    private static var scripts: [String: NSAppleScript] = [:]
-
     /// Runs synchronously before the panel activates: a first-use Automation
     /// prompt would otherwise take key status and dismiss the panel.
-    static func activeTabURL(of app: NSRunningApplication?) -> String? {
-        guard let app, let bundleID = app.bundleIdentifier, let source = sources[bundleID] else {
-            return nil
-        }
+    static func activeTabURL(of app: NSRunningApplication?, budget: TimeBudget) -> String? {
+        guard let app, let bundleID = app.bundleIdentifier, let source = sources[bundleID],
+            !budget.isExpired
+        else { return nil }
         switch source {
         case .appleEvent(let command):
-            return runAppleScript(command, bundleID: bundleID)
+            return runAppleScript(command, bundleID: bundleID, budget: budget)
         case .accessibility:
-            return webAreaURL(pid: app.processIdentifier)
+            return webAreaURL(pid: app.processIdentifier, budget: budget)
         }
     }
 
-    private static func runAppleScript(_ command: String, bundleID: String) -> String? {
+    private static func runAppleScript(_ command: String, bundleID: String, budget: TimeBudget) -> String? {
         // Blocks until the user answers a first-use prompt; the script's own
         // timeout would otherwise expire and leave the prompt over the panel.
         guard let target = NSAppleEventDescriptor(bundleIdentifier: bundleID).aeDesc,
             AEDeterminePermissionToAutomateTarget(target, typeWildCard, typeWildCard, true) == noErr
         else { return nil }
-        let script: NSAppleScript
-        if let cached = scripts[bundleID] {
-            script = cached
-        } else {
-            let source = """
-                with timeout of 1 second
-                    tell application id "\(bundleID)" to \(command)
-                end timeout
-                """
-            guard let compiled = NSAppleScript(source: source) else { return nil }
-            scripts[bundleID] = compiled
-            script = compiled
-        }
+        // Compiled per call so the script's timeout tracks what is left of the
+        // shared budget.
+        let remaining = budget.remaining
+        guard remaining > 0 else { return nil }
+        let source = """
+            with timeout of \(String(format: "%.3f", remaining)) seconds
+                tell application id "\(bundleID)" to \(command)
+            end timeout
+            """
+        guard let script = NSAppleScript(source: source) else { return nil }
         var error: NSDictionary?
         return script.executeAndReturnError(&error).stringValue
     }
@@ -78,28 +73,38 @@ enum BrowserURLReader {
     /// scheme and shows typed text while editing). Gecko builds the web
     /// content tree only once AXEnhancedUserInterface is set, and asynchronously,
     /// so the first read after a browser launch polls briefly.
-    private static func webAreaURL(pid: pid_t) -> String? {
+    private static func webAreaURL(pid: pid_t, budget: TimeBudget) -> String? {
         guard AXIsProcessTrusted() else { return nil }
-        // Only the system-wide element's timeout covers every element reached below.
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         let app = AXUIElementCreateApplication(pid)
+        applyTimeout(app, budget: budget)
         AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-        let deadline = Date().addingTimeInterval(0.3)
-        repeat {
-            if let url = firstWebAreaURL(app) { return url }
-            usleep(20_000)
-        } while Date() < deadline
+        // A browser without a focused window (settings, downloads, no tab yet)
+        // has no tree to wait for; polling would only block the panel.
+        guard attribute(app, kAXFocusedWindowAttribute) != nil else { return nil }
+        while !budget.isExpired {
+            applyTimeout(app, budget: budget)
+            if let url = firstWebAreaURL(app, budget: budget) { return url }
+            guard attribute(app, kAXFocusedWindowAttribute) != nil else { return nil }
+            usleep(useconds_t(min(0.02, budget.remaining) * 1_000_000))
+        }
         return nil
     }
 
-    private static func firstWebAreaURL(_ app: AXUIElement) -> String? {
+    private static func applyTimeout(_ element: AXUIElement, budget: TimeBudget) {
+        AXUIElementSetMessagingTimeout(element, Float(min(0.2, max(0.01, budget.remaining))))
+    }
+
+    private static func firstWebAreaURL(_ app: AXUIElement, budget: TimeBudget) -> String? {
         guard let window = attribute(app, kAXFocusedWindowAttribute) else { return nil }
+        applyTimeout(window as! AXUIElement, budget: budget)
         // ponytail: node cap bounds a pathological tree; the web area sits ~5 levels deep.
         var queue = [window as! AXUIElement]
         var index = 0
-        while index < queue.count, index < 2000 {
+        while index < queue.count, index < 2000, !budget.isExpired {
             let element = queue[index]
             index += 1
+            // The timeout is set on the element queried, not assumed inherited.
+            applyTimeout(element, budget: budget)
             if attribute(element, kAXRoleAttribute) as? String == "AXWebArea" {
                 return (attribute(element, kAXURLAttribute) as? URL)?.absoluteString
             }

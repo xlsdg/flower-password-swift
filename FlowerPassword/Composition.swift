@@ -27,10 +27,13 @@ final class Composition {
             settings: settings, session: session, delivery: delivery,
             capturePreviousApp: autoTyper.capturePreviousApp,
             preActivationReaders: [
-                { BrowserURLReader.activeTabURL(of: NSWorkspace.shared.frontmostApplication) }
+                { budget in
+                    BrowserURLReader.activeTabURL(
+                        of: NSWorkspace.shared.frontmostApplication, budget: budget)
+                }
             ],
             postDisplayReaders: [
-                { NSPasteboard.general.string(forType: .string) }
+                { _ in NSPasteboard.general.string(forType: .string) }
             ])
         statusItem = StatusItemController(
             settings: settings, panels: panels, shortcuts: shortcuts,
