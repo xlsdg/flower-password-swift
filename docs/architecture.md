@@ -37,7 +37,7 @@ Three layers; each depends only on those above it.
 
 ### Releasing
 
-- Bump the version in the Xcode project, then push a `v*` tag; CI fails unless the tag matches `CFBundleShortVersionString`.
+- Bump `MARKETING_VERSION` in `Config/Version.xcconfig` (shared by Debug and Release), then push a `v*` tag; CI fails unless the tag matches `CFBundleShortVersionString`.
 - On success CI publishes the GitHub release (zip + `appcast.xml`) and bumps the Homebrew cask in `xlsdg/homebrew-tap`.
 - A partial publish (release exists, asset missing) can't be repaired by re-running: delete the release, then re-run.
 

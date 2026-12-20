@@ -25,6 +25,7 @@
 /* Begin PBXFileReference section */
 		FA0000000000000000000004 /* FlowerPassword.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FlowerPassword.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FA0000000000000000000015 /* FlowerPasswordUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlowerPasswordUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA000000000000000000001D /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -80,6 +81,7 @@
 			children = (
 				FA000000000000000000000F /* FlowerPassword */,
 				FA0000000000000000000016 /* FlowerPasswordUITests */,
+				FA000000000000000000001D /* Version.xcconfig */,
 				FA0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -231,6 +233,7 @@
 /* Begin XCBuildConfiguration section */
 		FA000000000000000000000A /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = FA000000000000000000001D /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -287,6 +290,7 @@
 		};
 		FA000000000000000000000B /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = FA000000000000000000001D /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -348,7 +352,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.30;
 				PRODUCT_BUNDLE_IDENTIFIER = org.xlsdg.flowerpassword.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -371,7 +374,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.30;
 				PRODUCT_BUNDLE_IDENTIFIER = org.xlsdg.flowerpassword;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
