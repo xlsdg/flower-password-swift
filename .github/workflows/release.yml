@@ -55,7 +55,10 @@ jobs:
           ZIP=$(ls dist/*.zip)
           VERSION=$(basename "$ZIP" .zip)
           VERSION=${VERSION#FlowerPassword-}
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^v$VERSION$" | head -n1 || true)
+          # Highest release tag reachable from the tagged commit's parent, so
+          # re-running an older tag picks its own predecessor rather than the
+          # newest tag in the repository.
+          PREV_TAG=$(git tag --merged "$GITHUB_REF_NAME^" --list 'v*' --sort=-v:refname | head -n1 || true)
           NOTES="$RUNNER_TEMP/FlowerPassword-$VERSION.md"
           {
             if [ -n "$PREV_TAG" ]; then
@@ -151,6 +154,25 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$ZIP" dist/appcast.xml --title "$GITHUB_REF_NAME" \
             --notes-file "$RUNNER_TEMP/release-notes.md"
 
+      - name: Resolve published archive
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ZIP=$(ls dist/*.zip)
+          VERSION=$(basename "$ZIP" .zip)
+          VERSION=${VERSION#FlowerPassword-}
+          # A rebuilt archive can differ byte-for-byte from the one already on
+          # the release, so downstream checksums must read the published asset.
+          mkdir -p "$RUNNER_TEMP/published"
+          gh release download "$GITHUB_REF_NAME" \
+            --pattern "FlowerPassword-$VERSION.zip" \
+            --dir "$RUNNER_TEMP/published"
+          PUBLISHED="$RUNNER_TEMP/published/FlowerPassword-$VERSION.zip"
+          test -f "$PUBLISHED"
+          echo "PUBLISHED_ZIP=$PUBLISHED" >> "$GITHUB_ENV"
+
       - name: Check out Homebrew tap
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/checkout@v7
@@ -165,7 +187,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
-          ZIP=$(ls dist/*.zip)
+          ZIP="$PUBLISHED_ZIP"
           VERSION=$(basename "$ZIP" .zip)
           VERSION=${VERSION#FlowerPassword-}
           SHA256=$(shasum -a 256 "$ZIP" | awk '{print $1}')
