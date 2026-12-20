@@ -97,6 +97,17 @@ final class FlowerPasswordUITests: XCTestCase {
         XCTAssertEqual(NSPasteboard.general.string(forType: .string), Expected.testGithub16)
     }
 
+    func testEnterInPasswordFieldGeneratesWhenKeyIsPrefilled() {
+        launch()
+        setPasteboard("https://www.github.com/xlsdg/flower-password-swift")
+        openPanel()
+        XCTAssertEqual(keyField.value as? String, "github")
+        app.typeText("test")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(passwordField.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), Expected.testGithub16)
+    }
+
     func testPrefixAndSuffixWrapTheKey() {
         launch()
         openPanel()

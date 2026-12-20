@@ -451,9 +451,21 @@ final class PanelFormView: NSView, NSTextFieldDelegate {
             actions.hide()
             return true
         }
-        if control === keyField, selector == #selector(NSResponder.insertNewline(_:)) {
-            generateAndCopy()
-            return true
+        if selector == #selector(NSResponder.insertNewline(_:)) {
+            if control === keyField {
+                generateAndCopy()
+                return true
+            }
+            if control === passwordField || control === prefixField || control === suffixField {
+                if !session.generatedCode(using: settings).isEmpty {
+                    generateAndCopy()
+                    return true
+                }
+                if session.key.isEmpty {
+                    window?.makeFirstResponder(keyField)
+                    return true
+                }
+            }
         }
         return false
     }
