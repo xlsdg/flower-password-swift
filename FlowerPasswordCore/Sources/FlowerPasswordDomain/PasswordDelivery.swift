@@ -25,10 +25,14 @@ public final class PasswordDelivery {
             copy(password)
             return
         }
-        typer.type(
-            password,
-            fallback: { [weak self] in self?.copy(password) },
-            delivered: { [weak self] in self?.notifier.passwordAutoTyped() })
+        typer.type(password) { [weak self] delivered in
+            guard let self else { return }
+            if delivered {
+                self.notifier.passwordAutoTyped()
+            } else {
+                self.copy(password)
+            }
+        }
     }
 
     /// Flips from the *displayed* state, so a revoked trust re-prompts.

@@ -51,6 +51,16 @@ struct PasswordDeliveryTests {
         #expect(notifier.copiedCount == 1)
     }
 
+    @Test("a cancelled typing request leaves delivery to the newer request")
+    func cancelledTypingDoesNothing() {
+        settings.autoType = true
+        typer.completes = false
+        makeDelivery().deliver("pw")
+        #expect(clipboard.copied.isEmpty)
+        #expect(notifier.copiedCount == 0)
+        #expect(notifier.autoTypedCount == 0)
+    }
+
     @Test("a refused clipboard write reports failure instead of success")
     func clipboardFailure() {
         clipboard.succeeds = false

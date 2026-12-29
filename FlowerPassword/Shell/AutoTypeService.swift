@@ -56,14 +56,11 @@ final class AutoTypeService: AutoTyper {
         Self.isTrusted(prompt: prompt)
     }
 
-    func type(
-        _ text: String, fallback: @escaping @MainActor () -> Void,
-        delivered: @escaping @MainActor () -> Void
-    ) {
+    func type(_ text: String, completion: @escaping @MainActor (Bool) -> Void) {
         pendingType?.cancel()
         pendingType = nil
         guard let app = previousApp, !text.isEmpty else {
-            fallback()
+            completion(false)
             return
         }
         app.activate()
@@ -77,8 +74,7 @@ final class AutoTypeService: AutoTyper {
                 secureInputOwnerPID: Self.secureInputOwnerPID(),
                 targetPID: app.processIdentifier,
                 trusted: Self.isTrusted(prompt: false))
-            let typed = canType && Self.postKeystrokes(for: text)
-            if typed { delivered() } else { fallback() }
+            completion(canType && Self.postKeystrokes(for: text))
         }
     }
 

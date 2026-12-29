@@ -43,8 +43,10 @@ final class FakeClipboard: Clipboard {
 @MainActor
 final class FakeTyper: AutoTyper {
     var trusted = true
-    /// When false the typed text is not delivered and the fallback runs.
+    /// When false the typed text is not delivered.
     var delivers = true
+    /// When false the request is cancelled and never reports a result.
+    var completes = true
     private(set) var promptedChecks = 0
     private(set) var typed: [String] = []
 
@@ -53,15 +55,13 @@ final class FakeTyper: AutoTyper {
         return trusted
     }
 
-    func type(
-        _ text: String, fallback: @escaping @MainActor () -> Void,
-        delivered: @escaping @MainActor () -> Void
-    ) {
+    func type(_ text: String, completion: @escaping @MainActor (Bool) -> Void) {
+        guard completes else { return }
         if delivers {
             typed.append(text)
-            delivered()
+            completion(true)
         } else {
-            fallback()
+            completion(false)
         }
     }
 }

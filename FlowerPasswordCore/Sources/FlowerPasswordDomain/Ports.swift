@@ -20,11 +20,10 @@ public protocol Clipboard: AnyObject {
 @MainActor
 public protocol AutoTyper: AnyObject {
     func isTrusted(prompt: Bool) -> Bool
-    /// Types into the app that had focus before the panel opened, calling
-    /// `delivered` on success or `fallback` when typing cannot be delivered.
-    func type(
-        _ text: String, fallback: @escaping @MainActor () -> Void,
-        delivered: @escaping @MainActor () -> Void)
+    /// Types into the app that had focus before the panel opened and reports
+    /// whether typing succeeded. A newer request cancels an older one without
+    /// calling its completion.
+    func type(_ text: String, completion: @escaping @MainActor (Bool) -> Void)
 }
 
 @MainActor
