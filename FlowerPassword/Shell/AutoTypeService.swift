@@ -5,9 +5,17 @@ import CoreGraphics
 
 import FlowerPasswordDomain
 
-/// Types a generated password directly into the text field that had focus
-/// before the panel opened, bypassing the clipboard entirely. Requires
-/// Accessibility permission (CGEvent posting is silently ignored otherwise).
+/// Types a generated password into the application that was frontmost before
+/// the panel opened, bypassing the clipboard entirely. Requires Accessibility
+/// permission (CGEvent posting is silently ignored otherwise).
+///
+/// Keystrokes follow the frontmost application, so the previous application is
+/// the whole target. Fields are never captured or compared: focused-element
+/// identity is not dependable across browsers (Chrome answers the first
+/// Accessibility query of its lifetime with an error, and answers with a web
+/// area rather than the field until its tree is live; Firefox enables its tree
+/// only for clients it recognises), and the panel holds key status while it is
+/// open, so the user cannot move focus elsewhere without dismissing it.
 final class AutoTypeService: AutoTyper {
     /// CGEvent's keyboardSetUnicodeString caps a single event's payload;
     /// long passwords are split into chunks of this size.
@@ -15,11 +23,8 @@ final class AutoTypeService: AutoTyper {
     /// Gives the previously-frontmost app time to finish reactivating and
     /// restore keyboard focus before characters are injected.
     private static let activationDelay: TimeInterval = 0.15
-    /// Bounds each Accessibility query during capture and verification.
-    private static let axTimeout: Float = 0.2
 
     private var previousApp: NSRunningApplication?
-    private var capturedElement: AXUIElement?
     private var pendingType: Task<Void, Never>?
 
     /// Call before the panel takes focus, so the app that had it can be
@@ -29,26 +34,9 @@ final class AutoTypeService: AutoTyper {
             frontmost != NSRunningApplication.current
         else {
             previousApp = nil
-            capturedElement = nil
             return
         }
         previousApp = frontmost
-        capturedElement = Self.focusedElement(of: frontmost)
-    }
-
-    private static func focusedElement(of app: NSRunningApplication) -> AXUIElement? {
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, axTimeout)
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, kAXFocusedUIElementAttribute as CFString, &value) == .success,
-            let value
-        else { return nil }
-        return unsafeDowncast(value, to: AXUIElement.self)
-    }
-
-    private static func focusMatches(_ captured: AXUIElement, of app: NSRunningApplication) -> Bool {
-        guard let current = focusedElement(of: app) else { return false }
-        return CFEqual(captured, current)
     }
 
     /// The process holding secure input, or nil when none is reported.
@@ -74,7 +62,7 @@ final class AutoTypeService: AutoTyper {
     ) {
         pendingType?.cancel()
         pendingType = nil
-        guard let app = previousApp, let captured = capturedElement, !text.isEmpty else {
+        guard let app = previousApp, !text.isEmpty else {
             fallback()
             return
         }
@@ -84,9 +72,7 @@ final class AutoTypeService: AutoTyper {
             // A newer type() superseded this one; its own path decides delivery.
             if Task.isCancelled { return }
             let canType = AutoTypeGuard.canType(
-                targetIsActive: app.isActive,
                 targetIsFrontmost: NSWorkspace.shared.frontmostApplication == app,
-                focusMatchesTarget: Self.focusMatches(captured, of: app),
                 secureInputEnabled: IsSecureEventInputEnabled(),
                 secureInputOwnerPID: Self.secureInputOwnerPID(),
                 targetPID: app.processIdentifier,

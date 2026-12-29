@@ -7,12 +7,11 @@ struct AutoTypeGuardTests {
     private let targetPID: Int32 = 100
 
     private func canType(
-        active: Bool = true, frontmost: Bool = true, focusMatches: Bool = true,
+        frontmost: Bool = true,
         secureInput: Bool = false, secureInputOwner: Int32? = nil, trusted: Bool = true
     ) -> Bool {
         AutoTypeGuard.canType(
-            targetIsActive: active, targetIsFrontmost: frontmost,
-            focusMatchesTarget: focusMatches, secureInputEnabled: secureInput,
+            targetIsFrontmost: frontmost, secureInputEnabled: secureInput,
             secureInputOwnerPID: secureInputOwner, targetPID: targetPID, trusted: trusted)
     }
 
@@ -21,14 +20,8 @@ struct AutoTypeGuardTests {
         #expect(canType())
     }
 
-    @Test("a focus that no longer matches the captured field blocks typing")
-    func focusMismatch() {
-        #expect(canType(focusMatches: false) == false)
-    }
-
-    @Test("each remaining check blocks typing on its own")
+    @Test("each check blocks typing on its own")
     func eachCheckBlocks() {
-        #expect(canType(active: false) == false)
         #expect(canType(frontmost: false) == false)
         #expect(canType(trusted: false) == false)
     }
