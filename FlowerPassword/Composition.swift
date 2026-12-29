@@ -1,5 +1,3 @@
-import AppKit
-
 import FlowerPasswordDomain
 
 /// Builds the object graph once and keeps every long-lived object alive.
@@ -24,21 +22,10 @@ final class Composition {
             Dialogs.shortcutRegistrationFailed(shortcut: $0.displayName)
         }
         panels = PanelController(
-            settings: settings, session: session, delivery: delivery,
-            capturePreviousApp: autoTyper.capturePreviousApp,
-            preActivationReaders: [
-                { budget in
-                    BrowserURLReader.activeTabURL(
-                        of: NSWorkspace.shared.frontmostApplication, budget: budget)
-                }
-            ],
-            postDisplayReaders: [
-                { _ in NSPasteboard.general.string(forType: .string) }
-            ])
+            settings: settings, session: session, delivery: delivery, autoTyper: autoTyper)
         statusItem = StatusItemController(
             settings: settings, panels: panels, shortcuts: shortcuts,
-            checkForUpdates: updater.checkForUpdates, relaunch: AppRelauncher.relaunch,
-            loginItem: autoLaunch, delivery: delivery)
+            updater: updater, autoLaunch: autoLaunch, delivery: delivery)
         hotkeys.handler = { [panels] in panels.showAtCursor() }
     }
 

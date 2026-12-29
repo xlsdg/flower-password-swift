@@ -34,11 +34,13 @@ enum BrowserURLReader {
         "io.gitlab.librewolf-community": .accessibility,
     ]
 
+    private static let budgetSeconds: TimeInterval = 0.3
+
     /// Runs synchronously before the panel activates: a first-use Automation
     /// prompt would otherwise take key status and dismiss the panel.
-    static func activeTabURL(of app: NSRunningApplication?, budget: TimeBudget) -> String? {
-        guard let app, let bundleID = app.bundleIdentifier, let source = sources[bundleID],
-            !budget.isExpired
+    static func activeTabURL(of app: NSRunningApplication?) -> String? {
+        let budget = TimeBudget(seconds: budgetSeconds)
+        guard let app, let bundleID = app.bundleIdentifier, let source = sources[bundleID]
         else { return nil }
         switch source {
         case .appleEvent(let command):
@@ -120,4 +122,20 @@ enum BrowserURLReader {
         }
         return value
     }
+}
+
+/// Monotonic time budget for one browser read.
+private struct TimeBudget {
+    private let deadline: ContinuousClock.Instant
+
+    init(seconds: TimeInterval) {
+        deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
+    }
+
+    var remaining: TimeInterval {
+        let components = (deadline - ContinuousClock.now).components
+        return max(0, Double(components.seconds) + Double(components.attoseconds) / 1e18)
+    }
+
+    var isExpired: Bool { remaining <= 0 }
 }

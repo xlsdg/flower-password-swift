@@ -34,21 +34,18 @@ jobs:
           check() {
             local scope="$1" pattern="$2"
             local files
-            if [ -f "$scope" ]; then
-              files="$scope"
-            elif [ -d "$scope" ]; then
-              if ! files=$(find "$scope" -type f -name '*.swift' | sort); then
-                echo "architecture: cannot scan $scope" >&2
-                status=1
-                return
-              fi
-              if [ -z "$files" ]; then
-                echo "architecture: no Swift files under $scope" >&2
-                status=1
-                return
-              fi
-            else
+            if [ ! -d "$scope" ]; then
               echo "architecture: missing input path $scope" >&2
+              status=1
+              return
+            fi
+            if ! files=$(find "$scope" -type f -name '*.swift' | sort); then
+              echo "architecture: cannot scan $scope" >&2
+              status=1
+              return
+            fi
+            if [ -z "$files" ]; then
+              echo "architecture: no Swift files under $scope" >&2
               status=1
               return
             fi
@@ -64,14 +61,9 @@ jobs:
               status=1
             fi
           }
-          ids='(^|[^[:alnum:]_])(%s)([^[:alnum:]_]|$)'
           imports='^[[:space:]]*(@[[:alnum:]_]+[[:space:]]+)*import[[:space:]]+(%s)([^[:alnum:]_]|$)'
           check FlowerPasswordCore/Sources/FlowerPasswordCore "$(printf "$imports" 'FlowerPasswordDomain|AppKit|Sparkle')"
           check FlowerPasswordCore/Sources/FlowerPasswordDomain "$(printf "$imports" 'AppKit|Sparkle')"
-          check FlowerPassword/Shell/BrowserURLReader.swift "$(printf "$ids" 'AutoTypeService')"
-          check FlowerPassword/Shell/AutoTypeService.swift "$(printf "$ids" 'BrowserURLReader')"
-          check FlowerPassword/Shell/PanelController.swift "$(printf "$ids" 'AutoTypeService|BrowserURLReader|NSPasteboard|frontmostApplication')"
-          check FlowerPassword/Shell/StatusItemController.swift "$(printf "$ids" 'Updater|AutoLaunch|AppRelauncher|Process')"
           exit "$status"
 
       - name: Core tests

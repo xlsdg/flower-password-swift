@@ -3,35 +3,22 @@ import AppKit
 import FlowerPasswordCore
 import FlowerPasswordDomain
 
-typealias PrefillReader = @MainActor (TimeBudget) -> String?
-
 final class PanelController: NSObject, NSWindowDelegate {
     private let panel: FloatingPanel
     private let settings: Settings
     private let session: Session
     private let delivery: PasswordDelivery
-    private let capturePreviousApp: @MainActor () -> Void
-    private let preActivationReaders: [PrefillReader]
-    private let postDisplayReaders: [PrefillReader]
-    /// Shared by the readers of one phase: pre-activation readers share one
-    /// budget, post-display readers another.
-    private static let preActivationBudget: TimeInterval = 0.3
+    private let autoTyper: AutoTypeService
 
     /// Set every time the panel hides, used internally to distinguish
     /// "just hid due to focus loss from this very click" from a fresh toggle.
     private var lastHiddenAt = Date.distantPast
 
-    init(
-        settings: Settings, session: Session, delivery: PasswordDelivery,
-        capturePreviousApp: @escaping @MainActor () -> Void,
-        preActivationReaders: [PrefillReader], postDisplayReaders: [PrefillReader]
-    ) {
+    init(settings: Settings, session: Session, delivery: PasswordDelivery, autoTyper: AutoTypeService) {
         self.settings = settings
         self.session = session
         self.delivery = delivery
-        self.capturePreviousApp = capturePreviousApp
-        self.preActivationReaders = preActivationReaders
-        self.postDisplayReaders = postDisplayReaders
+        self.autoTyper = autoTyper
         self.panel = FloatingPanel()
         super.init()
 
@@ -105,9 +92,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func show(topLeft: NSPoint, on screen: NSScreen?) {
-        capturePreviousApp()
-        let budget = TimeBudget(seconds: Self.preActivationBudget)
-        let preActivation = preActivationReaders.map { $0(budget) }
+        autoTyper.capturePreviousApp()
+        let browserURL = BrowserURLReader.activeTabURL(of: NSWorkspace.shared.frontmostApplication)
         let size = CGSize(width: PanelMetrics.width, height: PanelMetrics.height)
         let point = screen.map { PanelPlacement.clampedTopLeft(topLeft, size: size, in: $0.visibleFrame) } ?? topLeft
         panel.setFrameTopLeftPoint(point)
@@ -115,11 +101,11 @@ final class PanelController: NSObject, NSWindowDelegate {
         // keeps text-field focus and secure input reliable.
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        let postDisplay = postDisplayReaders.map { $0(TimeBudget(seconds: Self.preActivationBudget)) }
+        let clipboard = NSPasteboard.general.string(forType: .string)
         // After ordering front: the first prefill of a session may block on
         // the Public Suffix List still parsing, and that must not delay the
         // panel appearing.
-        session.prefillKey(from: preActivation + postDisplay)
+        session.prefillKey(from: [browserURL, clipboard])
         session.requestFocus()
     }
 
