@@ -1,5 +1,5 @@
-/// Hands a generated password to the user: typed into the previously focused
-/// field when auto-type is on and trusted, copied otherwise.
+/// Hands a generated password to the user: typed into the previously frontmost
+/// application when auto-type is on and trusted, copied otherwise.
 @MainActor
 public final class PasswordDelivery {
     private let settings: Settings

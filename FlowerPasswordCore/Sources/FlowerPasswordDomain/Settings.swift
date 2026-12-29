@@ -57,7 +57,7 @@ public final class Settings {
         didSet { defaults.set(shortcut.rawValue, forKey: Keys.globalShortcut) }
     }
 
-    /// Type the password into the previously focused field instead of copying it.
+    /// Type the password into the previously frontmost application instead of copying it.
     public var autoType: Bool {
         didSet { defaults.set(autoType, forKey: Keys.autoType) }
     }
